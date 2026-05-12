@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VigiVerre">
+<meta name="description" content="Calculateur d'alcoolémie en temps réel">
+<meta name="theme-color" content="#0e0e12">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>VigiVerre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0e0e12;
+    --bg2: #17171e;
+    --bg3: #1f1f28;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0efe8;
+    --muted: rgba(240,239,232,0.45);
+    --accent: #c9a96e;
+    --red: #e05252;
+    --orange: #d4804a;
+    --green: #5ea87e;
+    --radius: 18px;
+    --radius-sm: 12px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: calc(env(safe-area-inset-bottom, 16px) + 80px);
+    overflow-x: hidden;
+  }
+
+  /* Nav bar bottom */
+  .nav-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(14,14,18,0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 0.5px solid var(--border2);
+    display: flex;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    z-index: 100;
+  }
+  .nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 0 8px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    gap: 3px;
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 10px;
+    transition: color 0.15s;
+  }
+  .nav-item.active { color: var(--accent); }
+  .nav-item svg { width: 22px; height: 22px; }
+
+  /* Pages */
+  .page { display: none; padding: 0 16px; }
+  .page.active { display: block; }
+
+  /* Header */
+  .header {
+    padding: 54px 24px 20px;
+    background: linear-gradient(160deg, #1a1520 0%, var(--bg) 100%);
+    border-bottom: 0.5px solid var(--border);
+    margin: 0 -16px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, rgba(201,169,110,0.12) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header h1 { font-family: 'DM Serif Display', serif; font-size: 28px; font-weight: 400; letter-spacing: -0.5px; }
+  .header p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .header-sub { font-size: 11px; color: var(--accent); margin-top: 6px; font-weight: 500; }
+
+  /* Sections */
+  .section { margin-bottom: 16px; background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .section-title { font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 14px 18px 10px; border-bottom: 0.5px solid var(--border); }
+
+  /* Profile */
+  .profile-row { display: flex; align-items: center; padding: 14px 18px; gap: 14px; border-bottom: 0.5px solid var(--border); }
+  .profile-row:last-child { border-bottom: none; }
+  .profile-label { font-size: 15px; color: var(--text); flex: 1; }
+  .profile-label small { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .seg-btn { display: flex; background: var(--bg3); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg-btn button { padding: 6px 14px; border: none; border-radius: 8px; background: transparent; color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 14px; cursor: pointer; transition: all 0.18s; -webkit-tap-highlight-color: transparent; }
+  .seg-btn button.active { background: var(--accent); color: #1a1206; font-weight: 500; }
+  .weight-row { display: flex; align-items: center; gap: 10px; flex: 1.6; }
+  .weight-row input[type=range] { flex: 1; -webkit-appearance: none; height: 4px; border-radius: 2px; background: var(--bg3); outline: none; }
+  .weight-row input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); cursor: pointer; box-shadow: 0 2px 8px rgba(201,169,110,0.4); }
+  .weight-val { font-size: 15px; font-weight: 500; color: var(--accent); min-width: 48px; text-align: right; }
+  input[type=time] { background: var(--bg3); border: 0.5px solid var(--border2); border-radius: 10px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px; padding: 8px 12px; -webkit-appearance: none; color-scheme: dark; }
+
+  /* Drinks */
+  .drinks-grid { display: grid; grid-template-columns: 1fr 1fr; }
+  .drink-item { padding: 14px 16px; border-bottom: 0.5px solid var(--border); border-right: 0.5px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+  .drink-item:nth-child(even) { border-right: none; }
+  .drink-item:nth-last-child(-n+2) { border-bottom: none; }
+  .drink-emoji { font-size: 22px; }
+  .drink-name { font-size: 13px; font-weight: 500; color: var(--text); }
+  .drink-sub { font-size: 11px; color: var(--muted); }
+  .drink-counter { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+  .drink-counter button { width: 30px; height: 30px; border-radius: 50%; border: 0.5px solid var(--border2); background: var(--bg3); color: var(--text); font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; transition: background 0.15s; }
+  .drink-counter button:active { background: var(--accent); color: #1a1206; }
+  .drink-counter .cnt { font-size: 17px; font-weight: 500; min-width: 22px; text-align: center; color: var(--text); }
+  .drink-counter .cnt.active { color: var(--accent); }
+
+  /* Result */
+  .result-section { margin-bottom: 16px; background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 22px 20px; position: relative; overflow: hidden; }
+  .result-section::before { content: ''; position: absolute; inset: 0; border-radius: var(--radius); background: linear-gradient(135deg, rgba(201,169,110,0.05) 0%, transparent 60%); pointer-events: none; }
+  .bac-main { display: flex; align-items: baseline; gap: 10px; }
+  .bac-number { font-family: 'DM Serif Display', serif; font-size: 58px; line-height: 1; transition: color 0.3s; }
+  .bac-unit { font-size: 14px; color: var(--muted); }
+  .verdict-badge { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 6px 14px; border-radius: 99px; font-size: 13px; font-weight: 500; }
+  .verdict-ok { background: rgba(94,168,126,0.18); color: #7ed4a0; }
+  .verdict-warn { background: rgba(212,128,74,0.18); color: #e8a070; }
+  .verdict-danger { background: rgba(224,82,82,0.18); color: #f08080; }
+  .verdict-zero { background: rgba(201,169,110,0.12); color: var(--accent); }
+  .elim-text { margin-top: 10px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .metrics-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  .metric { background: var(--bg3); border-radius: var(--radius-sm); padding: 12px; text-align: center; }
+  .metric .m-label { font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+  .metric .m-val { font-size: 18px; font-weight: 500; color: var(--text); }
+
+  /* Chart */
+  .chart-section { margin-bottom: 16px; background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 18px 16px 14px; }
+  .chart-wrap { position: relative; width: 100%; height: 180px; margin-top: 12px; }
+  .chart-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+  .leg-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+  .leg-dot { width: 20px; height: 3px; border-radius: 2px; }
+
+  /* Historique */
+  .history-empty { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 14px; }
+  .history-item { padding: 14px 18px; border-bottom: 0.5px solid var(--border); }
+  .history-item:last-child { border-bottom: none; }
+  .hist-date { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .hist-row { display: flex; justify-content: space-between; align-items: center; }
+  .hist-bac { font-family: 'DM Serif Display', serif; font-size: 22px; }
+  .hist-detail { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .hist-badge { font-size: 11px; padding: 3px 10px; border-radius: 99px; font-weight: 500; }
+
+  /* Infos */
+  .info-card { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 14px; }
+  .info-card h3 { font-size: 15px; font-weight: 500; margin-bottom: 10px; color: var(--text); }
+  .info-card p { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .threshold-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+  .threshold-row:last-child { border-bottom: none; }
+  .threshold-val { font-family: 'DM Serif Display', serif; font-size: 20px; }
+  .threshold-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* Reset */
+  .reset-btn { width: 100%; margin-bottom: 16px; padding: 14px; background: var(--bg3); border: 0.5px solid var(--border2); border-radius: var(--radius-sm); color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background 0.15s; }
+  .reset-btn:active { background: var(--bg2); }
+
+  /* Note */
+  .note-section { margin-bottom: 16px; padding: 14px 18px; background: rgba(224,82,82,0.07); border: 0.5px solid rgba(224,82,82,0.2); border-radius: var(--radius-sm); font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .note-section strong { color: var(--red); }
+</style>
+</head>
+<body>
+
+<!-- PAGE 1 : CALCULATEUR -->
+<div class="page active" id="page-calc">
+  <div class="header">
+    <h1>VigiVerre</h1>
+    <p>Estimation en temps réel · Formule de Widmark</p>
+    <div class="header-sub" id="last-update"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Mon profil</div>
+    <div class="profile-row">
+      <div class="profile-label">Sexe</div>
+      <div class="seg-btn">
+        <button id="btn-f" class="active" onclick="setSexe('f')">Femme</button>
+        <button id="btn-m" onclick="setSexe('m')">Homme</button>
+      </div>
+    </div>
+    <div class="profile-row">
+      <div class="profile-label">Poids<small>Affecte l'absorption</small></div>
+      <div class="weight-row">
+        <input type="range" id="poids" min="40" max="120" value="52" step="1" oninput="update()">
+        <span class="weight-val" id="poids-out">52 kg</span>
+      </div>
+    </div>
+    <div class="profile-row">
+      <div class="profile-label">Début des consommations<small id="heure-label">Se règle au 1er verre · modifiable</small></div>
+      <input type="time" id="heure-debut" onchange="onHeureManuelle()" style="background:var(--bg3);border:0.5px solid var(--border2);border-radius:10px;color:var(--accent);font-family:'DM Sans',sans-serif;font-size:15px;font-weight:500;padding:8px 12px;-webkit-appearance:none;color-scheme:dark;">
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Consommations</div>
+    <div class="drinks-grid" id="drinks-grid"></div>
+  </div>
+
+  <div class="result-section" id="result-section">
+    <div class="bac-main">
+      <span class="bac-number" id="bac-number">0.00</span>
+      <span class="bac-unit">g/L de sang</span>
+    </div>
+    <div id="verdict-badge"></div>
+    <div class="elim-text" id="elim-text"></div>
+    <div class="metrics-row" id="metrics-row"></div>
+  </div>
+
+  <div class="chart-section">
+    <div class="section-title" style="padding:0 0 0 2px;border:none;font-size:12px;">Courbe d'évolution</div>
+    <div class="chart-wrap">
+      <canvas id="chart" role="img" aria-label="Courbe d'alcoolémie estimée dans le temps"></canvas>
+    </div>
+    <div class="chart-legend">
+      <div class="leg-item"><div class="leg-dot" style="background:#c9a96e;"></div>Alcoolémie</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#e05252;opacity:.7;"></div>Seuil 0,5 g/L</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#d4804a;opacity:.7;"></div>Délit 0,8 g/L</div>
+    </div>
+  </div>
+
+  <button class="reset-btn" onclick="resetAll()">Réinitialiser les consommations</button>
+  <div class="note-section"><strong>⚠️ Avertissement</strong> — Estimation uniquement, basée sur la formule de Widmark. Les résultats varient selon le métabolisme, la nourriture ingérée et les médicaments. <strong>Ne jamais conduire en cas de doute.</strong></div>
+</div>
+
+<!-- PAGE 2 : HISTORIQUE -->
+<div class="page" id="page-history">
+  <div class="header">
+    <h1>Historique</h1>
+    <p>Tes sessions enregistrées</p>
+  </div>
+  <div class="section" id="history-list">
+    <div class="history-empty">Aucune session enregistrée.<br>Les sessions avec consommations sont sauvegardées automatiquement.</div>
+  </div>
+  <button class="reset-btn" onclick="clearHistory()" style="color:#e05252;border-color:rgba(224,82,82,0.3);">Effacer l'historique</button>
+</div>
+
+<!-- PAGE 3 : INFOS -->
+<div class="page" id="page-info">
+  <div class="header">
+    <h1>Infos légales</h1>
+    <p>Seuils en vigueur en France</p>
+  </div>
+
+  <div class="info-card">
+    <h3>Seuils légaux</h3>
+    <div class="threshold-row">
+      <div><div class="threshold-val" style="color:#5ea87e;">0,2 g/L</div><div class="threshold-desc">Permis probatoire (< 3 ans)</div></div>
+      <span class="hist-badge" style="background:rgba(94,168,126,0.18);color:#7ed4a0;">Vigilance</span>
+    </div>
+    <div class="threshold-row">
+      <div><div class="threshold-val" style="color:#d4804a;">0,5 g/L</div><div class="threshold-desc">Conducteurs expérimentés</div></div>
+      <span class="hist-badge" style="background:rgba(212,128,74,0.18);color:#e8a070;">Contravention</span>
+    </div>
+    <div class="threshold-row">
+      <div><div class="threshold-val" style="color:#e05252;">0,8 g/L</div><div class="threshold-desc">Grand excès — délit pénal</div></div>
+      <span class="hist-badge" style="background:rgba(224,82,82,0.18);color:#f08080;">Délit</span>
+    </div>
+  </div>
+
+  <div class="info-card">
+    <h3>Comment ça marche ?</h3>
+    <p>L'appli utilise la <strong style="color:var(--text);">formule de Widmark</strong> pour estimer le taux d'alcool dans le sang. Elle tient compte de ton sexe, ton poids, la quantité d'alcool ingérée et le temps écoulé.<br><br>Le taux d'élimination moyen est de <strong style="color:var(--text);">0,15 g/L par heure</strong>. Il est légèrement inférieur chez les femmes.</p>
+  </div>
+
+  <div class="info-card">
+    <h3>Limites de l'estimation</h3>
+    <p>Les résultats sont des <strong style="color:var(--text);">estimations</strong> et peuvent varier selon : la vitesse d'absorption (à jeun ou pas), le métabolisme individuel, les médicaments, la fatigue. Cette appli ne remplace pas un éthylotest.</p>
+  </div>
+
+  <div class="info-card" style="border-color:rgba(224,82,82,0.25);background:rgba(224,82,82,0.05);">
+    <h3 style="color:#f08080;">En cas d'urgence</h3>
+    <p>SAMU : <strong style="color:var(--text);">15</strong> · Police : <strong style="color:var(--text);">17</strong> · Pompiers : <strong style="color:var(--text);">18</strong></p>
+  </div>
+</div>
+
+<!-- NAV BAR -->
+<nav class="nav-bar">
+  <button class="nav-item active" id="nav-calc" onclick="showPage('calc')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+    Calcul
+  </button>
+  <button class="nav-item" id="nav-history" onclick="showPage('history')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg>
+    Historique
+  </button>
+  <button class="nav-item" id="nav-info" onclick="showPage('info')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    Infos
+  </button>
+</nav>
+
+<script>
+const DRINKS = [
+  { name:"Bière 25cl", sub:"5% · 10g alcool", grams:10, icon:"🍺" },
+  { name:"Bière 50cl", sub:"5% · 20g alcool", grams:20, icon:"🍺" },
+  { name:"Vin 12cl", sub:"12% · 11g alcool", grams:11.4, icon:"🍷" },
+  { name:"Champagne", sub:"12% · 11g alcool", grams:11.4, icon:"🥂" },
+  { name:"Spiritueux 4cl", sub:"40% · 13g alcool", grams:12.8, icon:"🥃" },
+  { name:"Cocktail 15cl", sub:"~15% · 18g alcool", grams:18, icon:"🍹" },
+];
+
+let counts = new Array(DRINKS.length).fill(0);
+let sexe = 'f';
+let chartInstance = null;
+let saveTimer = null;
+let startTime = null;
+
+function loadProfile() {
+  const p = JSON.parse(localStorage.getItem('vigiverre-profile') || '{}');
+  if (p.sexe) { sexe = p.sexe; document.getElementById('btn-f').className = sexe==='f'?'active':''; document.getElementById('btn-m').className = sexe==='m'?'active':''; }
+  if (p.poids) { document.getElementById('poids').value = p.poids; document.getElementById('poids-out').textContent = p.poids + ' kg'; }
+}
+
+function saveProfile() {
+  localStorage.setItem('vigiverre-profile', JSON.stringify({ sexe, poids: document.getElementById('poids').value }));
+}
+
+function setSexe(s) {
+  sexe = s;
+  document.getElementById('btn-f').className = s==='f'?'active':'';
+  document.getElementById('btn-m').className = s==='m'?'active':'';
+  saveProfile(); update();
+}
+
+function buildGrid() {
+  const g = document.getElementById('drinks-grid');
+  g.innerHTML = '';
+  DRINKS.forEach((d, i) => {
+    const el = document.createElement('div');
+    el.className = 'drink-item';
+    el.innerHTML = `<div><div class="drink-emoji">${d.icon}</div><div class="drink-name">${d.name}</div><div class="drink-sub">${d.sub}</div></div><div class="drink-counter"><button ontouchstart="" onclick="change(${i},-1)">−</button><span class="cnt" id="cnt-${i}">0</span><button ontouchstart="" onclick="change(${i},1)">+</button></div>`;
+    g.appendChild(el);
+  });
+}
+
+function change(i, d) {
+  const wasZero = counts.reduce((s,c) => s+c, 0) === 0;
+  counts[i] = Math.max(0, counts[i] + d);
+  const total = counts.reduce((s,c) => s+c, 0);
+  if (wasZero && total > 0 && !startTime) {
+    startTime = new Date();
+    updateHeureDisplay();
+  }
+  if (total === 0) { startTime = null; updateHeureDisplay(); }
+  const el = document.getElementById('cnt-' + i);
+  el.textContent = counts[i];
+  el.className = 'cnt' + (counts[i] > 0 ? ' active' : '');
+  update();
+}
+
+function updateHeureDisplay() {
+  const input = document.getElementById('heure-debut');
+  if (startTime) {
+    input.value = startTime.getHours().toString().padStart(2,'0') + ':' + startTime.getMinutes().toString().padStart(2,'0');
+  } else {
+    input.value = '';
+  }
+}
+
+function onHeureManuelle() {
+  const val = document.getElementById('heure-debut').value;
+  if (!val) return;
+  const [h, m] = val.split(':').map(Number);
+  const now = new Date();
+  startTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0);
+  update();
+}
+
+function resetAll() {
+  counts.fill(0);
+  startTime = null;
+  updateHeureDisplay();
+  DRINKS.forEach((_, i) => { const el = document.getElementById('cnt-' + i); el.textContent = 0; el.className = 'cnt'; });
+  update();
+}
+
+function widmark(g, kg, sx) { return g / (kg * (sx==='m' ? 0.7 : 0.6)); }
+
+function calcBAC(h, g, kg, sx) {
+  if (g===0 || h<0) return 0;
+  const peak = widmark(g, kg, sx);
+  if (h < 0.5) return peak * (h / 0.5);
+  return Math.max(0, peak - 0.15 * (h - 0.5));
+}
+
+function update() {
+  const kg = parseInt(document.getElementById('poids').value);
+  document.getElementById('poids-out').textContent = kg + ' kg';
+  saveProfile();
+
+  const now = new Date();
+  let elapsed = 0;
+  if (startTime) {
+    let diffMin = (now.getHours()*60+now.getMinutes()) - (startTime.getHours()*60+startTime.getMinutes());
+    if (diffMin < 0) diffMin += 1440;
+    elapsed = diffMin / 60;
+  }
+  const startMin = startTime ? startTime.getHours()*60+startTime.getMinutes() : now.getHours()*60+now.getMinutes();
+
+  const g = counts.reduce((s,c,i) => s + c*DRINKS[i].grams, 0);
+  const peak = g > 0 ? widmark(g, kg, sexe) : 0;
+  const bac = calcBAC(elapsed, g, kg, sexe);
+
+  const numEl = document.getElementById('bac-number');
+  numEl.textContent = bac.toFixed(2);
+  numEl.style.color = bac>=0.8?'#e05252':bac>=0.5?'#d4804a':bac>0?'#c9a96e':'#5ea87e';
+
+  const badge = document.getElementById('verdict-badge');
+  const elimEl = document.getElementById('elim-text');
+
+  if (g===0) { badge.innerHTML=`<span class="verdict-badge verdict-zero">✓ Aucune consommation</span>`; elimEl.textContent=''; }
+  else if (bac===0) { badge.innerHTML=`<span class="verdict-badge verdict-ok">✓ Alcool complètement éliminé</span>`; elimEl.textContent=''; }
+  else if (bac<0.2) { badge.innerHTML=`<span class="verdict-badge verdict-ok">✓ En dessous des seuils légaux</span>`; }
+  else if (bac<0.5) { badge.innerHTML=`<span class="verdict-badge verdict-warn">⚡ Proche du seuil — soyez prudente</span>`; }
+  else if (bac<0.8) { badge.innerHTML=`<span class="verdict-badge verdict-danger">✗ Interdit de conduire (≥ 0,5 g/L)</span>`; }
+  else { badge.innerHTML=`<span class="verdict-badge verdict-danger">✗ Délit — grand excès (≥ 0,8 g/L)</span>`; }
+
+  if (g>0 && bac>0) {
+    const hoursLeft = bac/0.15;
+    const d2 = new Date(now.getTime()+hoursLeft*3600000);
+    elimEl.textContent = `Alcool éliminé vers ${d2.getHours().toString().padStart(2,'0')}h${d2.getMinutes().toString().padStart(2,'0')} · encore ${hoursLeft.toFixed(1)}h`;
+  }
+
+  const units = (g/10).toFixed(1);
+  const peakMin = startMin + 30;
+  const peakH = Math.floor(peakMin / 60) % 24;
+  const peakM = peakMin % 60;
+  document.getElementById('metrics-row').innerHTML = `
+    <div class="metric"><div class="m-label">Unités</div><div class="m-val">${units}</div></div>
+    <div class="metric"><div class="m-label">Pic estimé</div><div class="m-val">${peak.toFixed(2)}</div></div>
+    <div class="metric"><div class="m-label">Heure pic</div><div class="m-val">${peakH.toString().padStart(2,'0')}h${peakM.toString().padStart(2,'0')}</div></div>`;
+
+  document.getElementById('last-update').textContent = `Mis à jour à ${now.getHours().toString().padStart(2,'0')}h${now.getMinutes().toString().padStart(2,'0')}`;
+
+  drawChart(g, kg, elapsed, peak, startMin, now);
+
+  if (g > 0) {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => saveSession(bac, g, now), 3000);
+  }
+}
+
+function drawChart(g, kg, elapsed, peak, startMin, now) {
+  const totalH = Math.max(8, (peak>0?0.5+peak/0.15:0)+1);
+  const steps = Math.ceil(totalH*6);
+  const labels=[], data=[];
+  for (let i=0; i<=steps; i++) {
+    const h=i/6, tMin=startMin+h*60;
+    const hh=Math.floor(tMin/60)%24;
+    labels.push(i%6===0?`${hh.toString().padStart(2,'0')}h`:'');
+    data.push(parseFloat(calcBAC(h,g,kg,sexe).toFixed(3)));
+  }
+  const nowIdx = Math.min(Math.round(elapsed*6), steps);
+  const nowData = data.map((v,i) => i===nowIdx?v:null);
+
+  const ctx = document.getElementById('chart').getContext('2d');
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type:'line',
+    data:{ labels, datasets:[
+      { data, borderColor:'#c9a96e', backgroundColor:'rgba(201,169,110,0.1)', fill:true, tension:0.4, pointRadius:0, borderWidth:2.5 },
+      { data:Array(steps+1).fill(0.5), borderColor:'rgba(224,82,82,0.6)', borderDash:[5,4], borderWidth:1.5, pointRadius:0, fill:false },
+      { data:Array(steps+1).fill(0.8), borderColor:'rgba(212,128,74,0.6)', borderDash:[5,4], borderWidth:1.5, pointRadius:0, fill:false },
+      { data:nowData, borderColor:'#5ea87e', backgroundColor:'#5ea87e', pointRadius:nowData.map((_,i)=>i===nowIdx?8:0), showLine:false, fill:false }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{callbacks:{label:c=>c.parsed.y!==null?c.parsed.y.toFixed(2)+' g/L':''}}},
+      scales:{
+        x:{ ticks:{font:{size:10},color:'rgba(240,239,232,0.3)',maxRotation:0,autoSkip:false}, grid:{color:'rgba(255,255,255,0.04)'} },
+        y:{ min:0, max:Math.max(1.2,peak+0.2), ticks:{font:{size:10},color:'rgba(240,239,232,0.3)',callback:v=>v.toFixed(1)}, grid:{color:'rgba(255,255,255,0.05)'} }
+      }
+    }
+  });
+}
+
+function saveSession(bac, g, date) {
+  const history = JSON.parse(localStorage.getItem('vigiverre-history') || '[]');
+  const session = {
+    date: date.toISOString(),
+    bac: bac.toFixed(2),
+    grams: g,
+    units: (g/10).toFixed(1)
+  };
+  history.unshift(session);
+  if (history.length > 20) history.pop();
+  localStorage.setItem('vigiverre-history', JSON.stringify(history));
+}
+
+function clearHistory() {
+  if (confirm('Effacer tout l\'historique ?')) {
+    localStorage.removeItem('vigiverre-history');
+    renderHistory();
+  }
+}
+
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  const history = JSON.parse(localStorage.getItem('vigiverre-history') || '[]');
+  if (history.length === 0) {
+    list.innerHTML = '<div class="history-empty">Aucune session enregistrée.<br>Les sessions avec consommations sont sauvegardées automatiquement.</div>';
+    return;
+  }
+  list.innerHTML = history.map(s => {
+    const d = new Date(s.date);
+    const dateStr = d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'}) + ' · ' + d.getHours().toString().padStart(2,'0')+'h'+d.getMinutes().toString().padStart(2,'0');
+    const bac = parseFloat(s.bac);
+    const color = bac>=0.8?'#f08080':bac>=0.5?'#e8a070':bac>=0.2?'#c9a96e':'#7ed4a0';
+    const bgColor = bac>=0.8?'rgba(224,82,82,0.18)':bac>=0.5?'rgba(212,128,74,0.18)':bac>=0.2?'rgba(201,169,110,0.12)':'rgba(94,168,126,0.18)';
+    const label = bac>=0.8?'Délit':bac>=0.5?'Interdit':bac>=0.2?'Prudence':'OK';
+    return `<div class="history-item">
+      <div class="hist-date">${dateStr}</div>
+      <div class="hist-row">
+        <div><div class="hist-bac" style="color:${color}">${s.bac} g/L</div><div class="hist-detail">${s.units} unités · ${s.grams}g alcool</div></div>
+        <span class="hist-badge" style="background:${bgColor};color:${color}">${label}</span>
+      </div></div>`;
+  }).join('');
+}
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.getElementById('nav-'+name).classList.add('active');
+  if (name==='history') renderHistory();
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+
+buildGrid();
+loadProfile();
+updateHeureDisplay();
+update();
+setInterval(update, 60000);
+</script>
+</body>
+</html>
